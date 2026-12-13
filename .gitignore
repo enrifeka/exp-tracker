@@ -1,0 +1,22 @@
+# Build output
+bin/
+/exp-tracker
+frontend/dist/
+frontend/node_modules/
+
+# Personal data: never commit
+*.db
+*.db-wal
+*.db-shm
+*.csv
+data/
+
+# Secrets and local settings
+.env
+.env.*
+.claude/settings.local.json
+
+# OS / editors
+.DS_Store
+.idea/
+*.log

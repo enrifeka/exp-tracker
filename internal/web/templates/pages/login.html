@@ -1,0 +1,18 @@
+{{define "content"}}
+<div class="auth">
+  <h1>Hyr</h1>
+  <section class="card">
+    <form method="post" action="/login" class="stack">
+      <input type="hidden" name="next" value="{{.Next}}">
+      <label>Email
+        <input type="email" name="email" value="{{.Email}}" autocomplete="username" required autofocus>
+      </label>
+      <label>Fjalëkalimi
+        <input type="password" name="password" autocomplete="current-password" required>
+      </label>
+      <button class="btn primary" type="submit">Hyr</button>
+    </form>
+  </section>
+  {{if .Signup}}<p class="alt">S'ke llogari? <a href="/register">Krijo një</a></p>{{end}}
+</div>
+{{end}}

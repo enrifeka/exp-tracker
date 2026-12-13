@@ -1,0 +1,39 @@
+{{define "content"}}
+<h1>{{.Title}}</h1>
+<section class="card narrow">
+  <form method="post" action="{{if .Form.ID}}/expenses/{{.Form.ID}}{{else}}/expenses{{end}}" class="stack">
+    <div class="row">
+      <label class="grow">Shuma
+        <input name="amount" value="{{.Form.Amount}}" inputmode="decimal" autocomplete="off" required autofocus placeholder="p.sh. 1500 ose 12,50">
+      </label>
+      <label>Monedha
+        <select name="currency">
+          {{range .Currencies}}<option value="{{.Code}}" {{if eq .Code $.Form.Currency}}selected{{end}}>{{.Code}}{{with .Symbol}} ({{.}}){{end}}</option>{{end}}
+        </select>
+      </label>
+    </div>
+    <label>Kategoria
+      <select name="category" required>
+        <option value="">— zgjidh —</option>
+        {{range .Categories}}<option value="{{.ID}}" {{if eq .ID $.Form.CategoryID}}selected{{end}}>{{.Name}}</option>{{end}}
+      </select>
+    </label>
+    <label>Data
+      <input type="date" name="date" value="{{.Form.Date}}" required>
+    </label>
+    <label>Përshkrimi
+      <input name="description" value="{{.Form.Description}}" placeholder="opsionale">
+    </label>
+    <div class="row">
+      <button class="btn primary" type="submit">{{if .Form.ID}}Ruaj ndryshimet{{else}}Shto{{end}}</button>
+      <a class="btn" href="/expenses">Anulo</a>
+    </div>
+  </form>
+  {{if .Form.ID}}
+  <form method="post" action="/expenses/{{.Form.ID}}/delete" class="danger-zone" onsubmit="return confirm('Ta fshij këtë shpenzim?')">
+    <button class="btn danger" type="submit">Fshi shpenzimin</button>
+  </form>
+  {{end}}
+  <p class="hint">Kategori të reja shtohen te <a href="/categories">Kategoritë</a>. Kursi i monedhës ruhet bashkë me shpenzimin.</p>
+</section>
+{{end}}

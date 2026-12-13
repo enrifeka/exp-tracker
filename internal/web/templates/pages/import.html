@@ -1,0 +1,75 @@
+{{define "content"}}
+<h1>Importo shpenzime historike</h1>
+
+{{with .Errors}}
+<div class="flash err" role="alert">
+  <strong>Skedari{{with $.FileName}} {{.}}{{end}} nuk u importua.</strong> Asgjë nuk u shtua në databazë. Rregullo këto rreshta dhe provo sërish:
+  <ul>{{range .}}<li>{{.}}</li>{{end}}</ul>
+  {{with $.MoreErrors}}<p>…dhe {{.}} gabime të tjera.</p>{{end}}
+</div>
+{{end}}
+
+{{with .Preview}}
+<section class="card">
+  <h2>Kontrolli i {{$.FileName}}: gjithçka në rregull</h2>
+  <p><strong>{{.Count}}</strong> rreshta, nga {{.First}} deri më {{.Last}}.
+    Totali: {{range $code, $cents := .ByCurrency}}<span class="tag">{{amount $cents $code}}</span> {{end}}</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Rreshti</th><th>Data</th><th>Kategoria</th><th>Përshkrimi</th><th class="num">Shuma</th></tr></thead>
+    <tbody>
+    {{range .Sample}}
+      <tr><td class="muted">{{.Line}}</td><td>{{.Date}}</td><td>{{or .Category "Të tjera"}}</td><td>{{.Description}}</td>
+        <td class="num">{{amount .AmountCents (or .Currency "ALL")}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{with $.Income}}
+  <h2>Të ardhura që nuk do importohen ({{len .}})</h2>
+  <p class="hint">Skedari ka shuma negative (shpenzime) dhe pozitive. Rreshtat pozitivë janë të ardhura dhe kapërcehen.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Rreshti</th><th>Data</th><th>Kategoria</th><th>Përshkrimi</th><th class="num">Shuma</th></tr></thead>
+    <tbody>
+    {{range .}}
+      <tr><td class="muted">{{.Line}}</td><td>{{.Date}}</td><td>{{.Category}}</td><td>{{.Description}}</td>
+        <td class="num">{{amount .AmountCents (or .Currency "ALL")}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{end}}
+  <p class="hint">Nëse duket mirë, ngarkoje përsëri skedarin pa zgjedhur "Vetëm kontrollo".</p>
+</section>
+{{end}}
+
+<section class="card narrow">
+  <form method="post" action="/import" enctype="multipart/form-data" class="stack">
+    <label>Skedari CSV
+      <input type="file" name="file" accept=".csv,.txt,text/csv" required>
+    </label>
+    <label class="check"><input type="checkbox" name="dry" value="1" checked> Vetëm kontrollo (mos shto asgjë ende)</label>
+    <div><button class="btn primary" type="submit">Ngarko</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Formati</h2>
+  <p>Rreshti i parë duhet të ketë emrat e kolonave (shqip ose anglisht, në çdo renditje). Ndarësi <code>,</code> <code>;</code> ose tab gjendet automatikisht.</p>
+  <table>
+    <thead><tr><th>Kolona</th><th>Detyrueshme</th><th>Shënime</th></tr></thead>
+    <tbody>
+      <tr><td><code>data</code> / <code>date</code></td><td>Po</td><td>2024-03-31, 31/03/2024, 31.03.2024 (dita para muajit)</td></tr>
+      <tr><td><code>shuma</code> / <code>amount</code></td><td>Po</td><td>1500, 1.500, 12,50, 1 234,50</td></tr>
+      <tr><td><code>monedha</code> / <code>currency</code></td><td>Jo</td><td>Bosh = ALL. Duhet të ekzistojë te Monedhat.</td></tr>
+      <tr><td><code>kategoria</code> / <code>category</code></td><td>Jo</td><td>Krijohet automatikisht nëse s'ekziston. Bosh = "Të tjera".</td></tr>
+      <tr><td><code>pershkrimi</code> / <code>description</code></td><td>Jo</td><td></td></tr>
+      <tr><td><code>kursi</code> / <code>rate</code></td><td>Jo</td><td>Kursi historik në ALL; bosh = kursi aktual.</td></tr>
+    </tbody>
+  </table>
+  <pre>data;shuma;monedha;kategoria;pershkrimi
+31/03/2024;1500;;Ushqim;Market
+01/04/2024;12,50;EUR;Transport;Taksi</pre>
+</section>
+{{end}}

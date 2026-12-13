@@ -1,0 +1,13 @@
+# docker compose up -d --build   → http://127.0.0.1:8080
+# The database lives in ./data/expenses.db on the host.
+services:
+  app:
+    build: .
+    image: shpenzimet:latest
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    # To close registration from the web page, uncomment:
+    # command: ["serve", "-addr", "0.0.0.0:8080", "-db", "/data/expenses.db", "-signup=false"]

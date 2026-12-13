@@ -1,0 +1,72 @@
+{{define "content"}}
+<h1>Paneli</h1>
+{{template "filters" .Filter}}
+{{with .Note}}<p class="note">{{.}}</p>{{end}}
+
+{{if eq .Summary.Count 0}}
+  <div class="empty">
+    <p>Nuk ka shpenzime për këtë filtër.</p>
+    <p><a class="btn primary" href="/expenses/new">Shto shpenzimin e parë</a> <a class="btn" href="/import">Importo nga CSV</a></p>
+  </div>
+{{else}}
+<section class="tiles">
+  <div class="tile">
+    <div class="tile-label">Totali</div>
+    <div class="tile-value">{{all .Summary.TotalCents}}</div>
+    <div class="tile-sub">{{.Summary.First}} – {{.Summary.Last}}</div>
+  </div>
+  <div class="tile">
+    <div class="tile-label">Mesatarja për {{.AvgLabel}}</div>
+    <div class="tile-value">{{all .Average}}</div>
+  </div>
+  <div class="tile">
+    <div class="tile-label">Nr. shpenzimesh</div>
+    <div class="tile-value">{{.Summary.Count}}</div>
+  </div>
+  {{with .Top}}
+  <div class="tile">
+    <div class="tile-label">Kategoria kryesore</div>
+    <div class="tile-value">{{.Name}}</div>
+    <div class="tile-sub">{{all .Cents}} · {{percent .Share}}</div>
+  </div>
+  {{end}}
+</section>
+
+<section class="card">
+  <h2>Shpenzimet në kohë <small>(në ALL)</small></h2>
+  <div class="chart-box tall"><canvas id="chart-time" aria-label="Shpenzimet në kohë" role="img"></canvas></div>
+  <p class="hint">Kliko një shtyllë për të parë shpenzimet e asaj periudhe.</p>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Sipas kategorive <small>(në ALL)</small></h2>
+    <div class="chart-box" id="chart-cat-box"><canvas id="chart-cat" aria-label="Shpenzimet sipas kategorive" role="img"></canvas></div>
+  </section>
+  <section class="card">
+    <h2>Tabela e kategorive</h2>
+    <table>
+      <thead><tr><th>Kategoria</th><th class="num">Nr.</th><th class="num">Totali</th><th class="num">%</th></tr></thead>
+      <tbody>
+      {{range .Categories}}
+        <tr>
+          <td><a href="{{call $.CategoryURL .ID}}">{{.Name}}</a></td>
+          <td class="num">{{.Count}}</td>
+          <td class="num">{{all .Cents}}</td>
+          <td class="num">{{percent .Share}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </section>
+</div>
+{{end}}
+{{end}}
+
+{{define "scripts"}}
+{{if .Summary.Count}}
+<script id="chart-data" type="application/json">{{.Chart}}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="/static/charts.js"></script>
+{{end}}
+{{end}}

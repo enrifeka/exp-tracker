@@ -1,0 +1,24 @@
+{{define "content"}}
+<h1>Llogaria</h1>
+<section class="card narrow">
+  <p>Je i loguar si <strong>{{.User.Email}}</strong>.</p>
+</section>
+<section class="card narrow">
+  <h2>Ndrysho fjalëkalimin</h2>
+  <form method="post" action="/account/password" class="stack">
+    <input type="email" name="email" value="{{.User.Email}}" autocomplete="username" hidden>
+    <label>Fjalëkalimi aktual
+      <input type="password" name="current" autocomplete="current-password" required>
+    </label>
+    <label>Fjalëkalimi i ri <small>(të paktën {{.MinLen}} karaktere)</small>
+      <input type="password" name="password" minlength="{{.MinLen}}" autocomplete="new-password" required>
+    </label>
+    <label>Përsërit fjalëkalimin e ri
+      <input type="password" name="confirm" minlength="{{.MinLen}}" autocomplete="new-password" required>
+    </label>
+    <div><button class="btn primary" type="submit">Ruaj</button></div>
+  </form>
+  <p class="hint">Pas ndryshimit, të gjitha pajisjet e tjera nxirren nga llogaria.</p>
+</section>
+<p class="hint">Monedhat dhe kurset janë të përbashkëta për të gjitha llogaritë; kategoritë dhe shpenzimet janë vetëm të tuat.</p>
+{{end}}

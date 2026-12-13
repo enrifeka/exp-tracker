@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="sq">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · Shpenzimet</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">Shpenzimet</a>
+    {{if .User}}
+    <nav>
+      <a href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}>Paneli</a>
+      <a href="/expenses" {{if eq .Nav "expenses"}}aria-current="page"{{end}}>Lista</a>
+      <a href="/categories" {{if eq .Nav "categories"}}aria-current="page"{{end}}>Kategoritë</a>
+      <a href="/currencies" {{if eq .Nav "currencies"}}aria-current="page"{{end}}>Monedhat</a>
+      <a href="/import" {{if eq .Nav "import"}}aria-current="page"{{end}}>Importo</a>
+    </nav>
+    <a class="btn primary" href="/expenses/new">+ Shto shpenzim</a>
+    <div class="user-menu">
+      <a href="/account" {{if eq .Nav "account"}}aria-current="page"{{end}} title="Llogaria">{{.User.Email}}</a>
+      <form method="post" action="/logout"><button class="btn small" type="submit">Dil</button></form>
+    </div>
+    {{end}}
+  </header>
+  <main>
+    {{with .Flash}}<div class="flash ok" role="status">{{.}}</div>{{end}}
+    {{with .Error}}<div class="flash err" role="alert">{{.}}</div>{{end}}
+    {{template "content" .}}
+  </main>
+  {{block "scripts" .}}{{end}}
+</body>
+</html>

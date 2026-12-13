@@ -1,0 +1,41 @@
+{{define "content"}}
+<h1>Shpenzimet</h1>
+{{template "filters" .Filter}}
+
+<div class="summary-bar">
+  <span><strong>{{.Summary.Count}}</strong> shpenzime{{if .Filtering}} që përputhen{{end}}</span>
+  <span>Totali: <strong>{{all .Summary.TotalCents}}</strong></span>
+  {{if .Summary.Count}}<a href="{{.ChartURL}}">Shiko grafikët për këtë filtër →</a>{{end}}
+</div>
+
+{{if .Expenses}}
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Data</th><th>Kategoria</th><th>Përshkrimi</th><th class="num">Shuma</th><th class="num">Në ALL</th><th></th></tr>
+  </thead>
+  <tbody>
+  {{range .Expenses}}
+    <tr>
+      <td class="nowrap">{{.Date}}</td>
+      <td><span class="tag">{{.CategoryName}}</span></td>
+      <td>{{.Description}}</td>
+      <td class="num">{{amount .AmountCents .Currency}}</td>
+      <td class="num muted">{{if ne .Currency "ALL"}}{{all .AllCents}}{{end}}</td>
+      <td class="actions"><a href="/expenses/{{.ID}}/edit">Ndrysho</a></td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+{{if gt .Pages 1}}
+<nav class="pager">
+  {{if .PrevURL}}<a class="btn" href="{{.PrevURL}}">← Para</a>{{end}}
+  <span>Faqja {{.Page}} nga {{.Pages}}</span>
+  {{if .NextURL}}<a class="btn" href="{{.NextURL}}">Pas →</a>{{end}}
+</nav>
+{{end}}
+{{else}}
+<div class="empty"><p>Nuk u gjet asnjë shpenzim.</p></div>
+{{end}}
+{{end}}

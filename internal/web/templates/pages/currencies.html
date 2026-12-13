@@ -1,0 +1,46 @@
+{{define "content"}}
+<h1>Monedhat</h1>
+<p class="hint">ALL është monedha bazë. Kursi tregon sa Lek vlen 1 njësi e monedhës. Çdo shpenzim ruan kursin e ditës kur u regjistrua,
+  kështu që ndryshimi i kursit këtu prek vetëm shpenzimet e reja.</p>
+
+<section class="card">
+<table>
+  <thead><tr><th>Kodi</th><th>Emri</th><th>Simboli</th><th>1 njësi = ? ALL</th><th></th><th class="num">Përdorime</th><th></th></tr></thead>
+  <tbody>
+  {{range .Currencies}}
+    <tr>
+      <td><strong>{{.Code}}</strong>{{if .IsBase}} <span class="tag">bazë</span>{{end}}</td>
+      <td><input form="cur-{{.Code}}" name="name" value="{{.Name}}" aria-label="Emri"></td>
+      <td><input form="cur-{{.Code}}" name="symbol" value="{{.Symbol}}" class="xs" aria-label="Simboli"></td>
+      <td><input form="cur-{{.Code}}" name="rate" value="{{.RateToAll}}" class="sm" inputmode="decimal" {{if .IsBase}}readonly{{end}} aria-label="Kursi"></td>
+      <td>
+        <form id="cur-{{.Code}}" method="post" action="/currencies">
+          <input type="hidden" name="code" value="{{.Code}}">
+          <button class="btn small" type="submit">Ruaj</button>
+        </form>
+      </td>
+      <td class="num"><a href="/expenses?currency={{.Code}}">{{.InUse}}</a></td>
+      <td class="actions">
+        {{if and (not .IsBase) (eq .InUse 0)}}
+        <form method="post" action="/currencies/{{.Code}}/delete" onsubmit="return confirm('Ta fshij monedhën?')">
+          <button class="btn small danger" type="submit">Fshi</button>
+        </form>
+        {{end}}
+      </td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+</section>
+
+<section class="card">
+  <h2>Shto monedhë</h2>
+  <form method="post" action="/currencies" class="row">
+    <label>Kodi <input name="code" required maxlength="3" class="xs" placeholder="CHF"></label>
+    <label class="grow">Emri <input name="name" placeholder="Frank zviceran"></label>
+    <label>Simboli <input name="symbol" class="xs" placeholder="Fr"></label>
+    <label>Kursi në ALL <input name="rate" required inputmode="decimal" class="sm" placeholder="105"></label>
+    <button class="btn primary" type="submit">Shto</button>
+  </form>
+</section>
+{{end}}

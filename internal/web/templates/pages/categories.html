@@ -1,0 +1,38 @@
+{{define "content"}}
+<h1>Kategoritë</h1>
+<section class="card">
+  <form method="post" action="/categories" class="row">
+    <label class="grow">Kategori e re
+      <input name="name" required placeholder="p.sh. Kafe">
+    </label>
+    <button class="btn primary" type="submit">Shto</button>
+  </form>
+</section>
+
+<section class="card">
+<table>
+  <thead><tr><th>Emri</th><th class="num">Nr. shpenzimesh</th><th class="num">Totali</th><th></th></tr></thead>
+  <tbody>
+  {{range .Categories}}
+    <tr>
+      <td>
+        <form method="post" action="/categories/{{.ID}}" class="inline">
+          <input name="name" value="{{.Name}}" required aria-label="Emri i kategorisë">
+          <button class="btn small" type="submit">Riemërto</button>
+        </form>
+      </td>
+      <td class="num"><a href="/expenses?category={{.ID}}">{{.Count}}</a></td>
+      <td class="num">{{all .TotalCents}}</td>
+      <td class="actions">
+        {{if eq .Count 0}}
+        <form method="post" action="/categories/{{.ID}}/delete" onsubmit="return confirm('Ta fshij kategorinë?')">
+          <button class="btn small danger" type="submit">Fshi</button>
+        </form>
+        {{else}}<span class="muted" title="Ka shpenzime të lidhura">—</span>{{end}}
+      </td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+</section>
+{{end}}

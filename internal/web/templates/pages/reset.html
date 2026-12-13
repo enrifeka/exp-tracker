@@ -1,0 +1,24 @@
+{{define "content"}}
+<div class="auth">
+  <h1>Vendos fjalëkalimin</h1>
+  {{if .Invalid}}
+  <p class="alt">Krijo një link të ri me <code>exp-tracker user reset-link &lt;email&gt;</code>.</p>
+  {{else}}
+  <section class="card">
+    <form method="post" action="/reset" class="stack">
+      <input type="hidden" name="token" value="{{.Token}}">
+      <label>Email
+        <input type="email" name="email" value="{{.Email}}" autocomplete="username" readonly>
+      </label>
+      <label>Fjalëkalimi i ri <small>(të paktën {{.MinLen}} karaktere)</small>
+        <input type="password" name="password" minlength="{{.MinLen}}" autocomplete="new-password" required autofocus>
+      </label>
+      <label>Përsërit fjalëkalimin
+        <input type="password" name="confirm" minlength="{{.MinLen}}" autocomplete="new-password" required>
+      </label>
+      <button class="btn primary" type="submit">Ruaj dhe hyr</button>
+    </form>
+  </section>
+  {{end}}
+</div>
+{{end}}
