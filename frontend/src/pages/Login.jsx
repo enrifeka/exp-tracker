@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Alert, Anchor, Button, Card, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
+import { IconAlertCircle, IconAt, IconLock } from "@tabler/icons-react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import Alert from "../components/Alert.jsx";
 
 // safeNext only allows local paths, never another site.
 export function safeNext(next) {
@@ -31,27 +32,32 @@ export default function Login() {
       setUser(res.user);
       navigate(next, { replace: true });
     } catch (err) {
-      setError(err);
+      setError(err.message);
       setBusy(false);
     }
   }
 
   return (
-    <div className="auth">
-      <h1>Hyr</h1>
-      <Alert error={error} />
-      <section className="card">
-        <form onSubmit={submit} className="stack">
-          <label>Email
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus />
-          </label>
-          <label>Fjalëkalimi
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
-          </label>
-          <button className="btn primary" type="submit" disabled={busy}>Hyr</button>
-        </form>
-      </section>
-      {config.signup && <p className="alt">S'ke llogari? <Link to="/register">Krijo një</Link></p>}
-    </div>
+    <Card padding="xl" shadow="md">
+      <form onSubmit={submit}>
+        <Stack>
+          <div>
+            <Title order={2}>Mirë se erdhe</Title>
+            <Text size="sm" c="dimmed">Hyr për të parë shpenzimet e tua.</Text>
+          </div>
+          {error && <Alert color="red" variant="light" icon={<IconAlertCircle size={18} />}>{error}</Alert>}
+          <TextInput label="Email" type="email" leftSection={<IconAt size={16} />} value={email}
+            onChange={(e) => setEmail(e.currentTarget.value)} autoComplete="username" required autoFocus />
+          <PasswordInput label="Fjalëkalimi" leftSection={<IconLock size={16} />} value={password}
+            onChange={(e) => setPassword(e.currentTarget.value)} autoComplete="current-password" required />
+          <Button type="submit" loading={busy} fullWidth size="md" mt="xs">Hyr</Button>
+          {config.signup && (
+            <Text size="sm" ta="center" c="dimmed">
+              S'ke llogari? <Anchor component={Link} to="/register">Krijo një</Anchor>
+            </Text>
+          )}
+        </Stack>
+      </form>
+    </Card>
   );
 }

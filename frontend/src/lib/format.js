@@ -61,3 +61,33 @@ export function today() {
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+const MONTHS_LONG = ["Janar", "Shkurt", "Mars", "Prill", "Maj", "Qershor", "Korrik", "Gusht", "Shtator", "Tetor", "Nëntor", "Dhjetor"];
+
+/** "2024-03-05" → "5 Mar 2024" */
+export function formatDate(iso) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+/** "2024-03" → "Mars 2024" */
+export function formatMonth(ym) {
+  const [y, m] = ym.split("-").map(Number);
+  return `${MONTHS_LONG[m - 1]} ${y}`;
+}
+
+/** Short number for chart axes: 1 250 000 → "1,3 mln". Input in ALL (not cents). */
+export function compactAll(v) {
+  const a = Math.abs(v);
+  const f = (n, unit) => n.toFixed(n < 10 ? 1 : 0).replace(".", ",").replace(/,0$/, "") + unit;
+  if (a >= 1e6) return f(v / 1e6, " mln");
+  if (a >= 1e3) return f(v / 1e3, " mijë");
+  return String(Math.round(v));
+}
+
+/** Whole number with space grouping: 4894 → "4 894". */
+export const formatInt = (n) => formatNumber(Math.round(n) * 100);
+
+/** Amount in whole Lek (for summaries where cents are noise). */
+export const formatAllRounded = (cents) => formatNumber(Math.round(cents / 100) * 100) + " ALL";

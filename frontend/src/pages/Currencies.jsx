@@ -1,119 +1,174 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  ActionIcon, Alert, Anchor, Badge, Button, Card, Group, Modal, NumberInput, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Tooltip,
+} from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
+import { modals } from "@mantine/modals";
+import { IconDeviceFloppy, IconInfoCircle, IconPlus, IconTrash } from "@tabler/icons-react";
 import { api } from "../api.js";
-import { useLoad } from "../hooks.js";
-import Alert from "../components/Alert.jsx";
+import PageHeader from "../components/PageHeader.jsx";
+import { formatInt } from "../lib/format.js";
+import { notifyError, notifyOk } from "../notify.js";
+import { refreshData, useCurrencies } from "../queries.js";
 
-function CurrencyRow({ cur, onDone, onError }) {
-  const [f, setF] = useState({ name: cur.name, symbol: cur.symbol, rateToAll: String(cur.rateToAll) });
-  const set = (k) => (e) => setF((v) => ({ ...v, [k]: e.target.value }));
-  async function save(e) {
-    e.preventDefault();
+const rateProps = { decimalSeparator: ",", thousandSeparator: " ", decimalScale: 6, min: 0, allowNegative: false };
+
+function CurrencyRow({ cur }) {
+  const [f, setF] = useState({ name: cur.name, symbol: cur.symbol, rateToAll: cur.rateToAll });
+  const [busy, setBusy] = useState(false);
+  const dirty = f.name !== cur.name || f.symbol !== cur.symbol || Number(f.rateToAll) !== cur.rateToAll;
+
+  async function save() {
+    setBusy(true);
     try {
-      await api.saveCurrency({ code: cur.code, ...f });
-      onDone("Monedha u ruajt");
+      await api.saveCurrency({ code: cur.code, name: f.name, symbol: f.symbol, rateToAll: Number(f.rateToAll) });
+      await refreshData();
+      notifyOk(cur.code, "Monedha u ruajt");
     } catch (err) {
-      onError(err);
+      notifyError(err);
+    } finally {
+      setBusy(false);
     }
   }
-  async function remove() {
-    if (!window.confirm("Ta fshij monedhën?")) return;
-    try {
-      await api.deleteCurrency(cur.code);
-      onDone("Monedha u fshi");
-    } catch (err) {
-      onError(err);
-    }
+
+  function confirmDelete() {
+    modals.openConfirmModal({
+      title: `Ta fshij monedhën ${cur.code}?`,
+      children: <Text size="sm">Monedhat janë të përbashkëta për të gjitha llogaritë.</Text>,
+      labels: { confirm: "Fshi", cancel: "Anulo" },
+      confirmProps: { color: "red" },
+      onConfirm: async () => {
+        try {
+          await api.deleteCurrency(cur.code);
+          await refreshData();
+          notifyOk(cur.code, "Monedha u fshi");
+        } catch (err) {
+          notifyError(err);
+        }
+      },
+    });
   }
-  const formId = `cur-${cur.code}`;
+
   return (
-    <tr>
-      <td><strong>{cur.code}</strong>{cur.isBase && <> <span className="tag">bazë</span></>}</td>
-      <td><input form={formId} value={f.name} onChange={set("name")} aria-label="Emri" /></td>
-      <td><input form={formId} value={f.symbol} onChange={set("symbol")} className="xs" aria-label="Simboli" /></td>
-      <td>
-        <input form={formId} value={f.rateToAll} onChange={set("rateToAll")} className="sm" inputMode="decimal"
-          readOnly={cur.isBase} aria-label="Kursi" />
-      </td>
-      <td>
-        <form id={formId} onSubmit={save}><button className="btn small" type="submit">Ruaj</button></form>
-      </td>
-      <td className="num"><Link to={`/expenses?currency=${cur.code}`}>{cur.inUse}</Link></td>
-      <td className="actions">
-        {!cur.isBase && cur.inUse === 0 && (
-          <button className="btn small danger" type="button" onClick={remove}>Fshi</button>
-        )}
-      </td>
-    </tr>
+    <Table.Tr>
+      <Table.Td>
+        <Group gap="xs" wrap="nowrap">
+          <Text fw={700} ff="monospace">{cur.code}</Text>
+          {cur.isBase && <Badge size="xs" color="teal">bazë</Badge>}
+        </Group>
+      </Table.Td>
+      <Table.Td><TextInput size="xs" value={f.name} onChange={(e) => setF({ ...f, name: e.currentTarget.value })} aria-label="Emri" /></Table.Td>
+      <Table.Td><TextInput size="xs" w={70} value={f.symbol} onChange={(e) => setF({ ...f, symbol: e.currentTarget.value })} aria-label="Simboli" /></Table.Td>
+      <Table.Td>
+        <NumberInput
+          size="xs"
+          w={130}
+          {...rateProps}
+          value={f.rateToAll}
+          onChange={(v) => setF({ ...f, rateToAll: v })}
+          disabled={cur.isBase}
+          rightSection={<Text size="xs" c="dimmed">ALL</Text>}
+          rightSectionWidth={40}
+          aria-label="Kursi"
+        />
+      </Table.Td>
+      <Table.Td ta="right">
+        <Anchor component={Link} to={`/expenses?currency=${cur.code}`} size="sm" className="num">{formatInt(cur.inUse)}</Anchor>
+      </Table.Td>
+      <Table.Td>
+        <Group gap={4} justify="flex-end" wrap="nowrap">
+          <Button size="xs" variant={dirty ? "filled" : "default"} disabled={!dirty} loading={busy} onClick={save} leftSection={<IconDeviceFloppy size={14} />}>
+            Ruaj
+          </Button>
+          <Tooltip label={cur.isBase ? "Monedha bazë s'fshihet" : cur.inUse ? "Përdoret nga shpenzime" : "Fshi"}>
+            <ActionIcon variant="subtle" color="red" disabled={cur.isBase || cur.inUse > 0} onClick={confirmDelete} aria-label="Fshi">
+              <IconTrash size={16} />
+            </ActionIcon>
+          </Tooltip>
+        </Group>
+      </Table.Td>
+    </Table.Tr>
+  );
+}
+
+function AddCurrency({ onDone }) {
+  const [f, setF] = useState({ code: "", name: "", symbol: "", rateToAll: "" });
+  const [busy, setBusy] = useState(false);
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const c = await api.saveCurrency({ ...f, rateToAll: Number(f.rateToAll) });
+      await refreshData();
+      notifyOk(c.code, "Monedha u shtua");
+      onDone();
+    } catch (err) {
+      notifyError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={submit}>
+      <Stack>
+        <SimpleGrid cols={2}>
+          <TextInput label="Kodi" placeholder="CHF" maxLength={3} required value={f.code}
+            onChange={(e) => setF({ ...f, code: e.currentTarget.value.toUpperCase() })} data-autofocus />
+          <TextInput label="Simboli" placeholder="Fr" value={f.symbol} onChange={(e) => setF({ ...f, symbol: e.currentTarget.value })} />
+        </SimpleGrid>
+        <TextInput label="Emri" placeholder="Frank zviceran" value={f.name} onChange={(e) => setF({ ...f, name: e.currentTarget.value })} />
+        <NumberInput label="1 njësi = ? ALL" placeholder="105" required {...rateProps} value={f.rateToAll} onChange={(v) => setF({ ...f, rateToAll: v })} />
+        <Group justify="flex-end">
+          <Button type="submit" loading={busy}>Shto monedhën</Button>
+        </Group>
+      </Stack>
+    </form>
   );
 }
 
 export default function Currencies() {
-  const { data, error, reload } = useLoad(() => api.currencies(), []);
-  const empty = { code: "", name: "", symbol: "", rateToAll: "" };
-  const [form, setForm] = useState(empty);
-  const [msg, setMsg] = useState({ ok: "", err: null });
-  const set = (k) => (e) => setForm((v) => ({ ...v, [k]: e.target.value }));
-
-  const done = (ok) => {
-    setMsg({ ok, err: null });
-    reload();
-  };
-  const fail = (err) => setMsg({ ok: "", err });
-
-  async function add(e) {
-    e.preventDefault();
-    try {
-      await api.saveCurrency(form);
-      setForm(empty);
-      done("Monedha u ruajt");
-    } catch (err) {
-      fail(err);
-    }
-  }
+  const { data, isLoading } = useCurrencies();
+  const [opened, { open, close }] = useDisclosure(false);
 
   return (
     <>
-      <h1>Monedhat</h1>
-      {msg.ok && <div className="flash ok" role="status">{msg.ok}</div>}
-      <Alert error={msg.err || error} />
-      <p className="hint">
-        ALL është monedha bazë. Kursi tregon sa Lek vlen 1 njësi e monedhës. Çdo shpenzim ruan kursin e ditës kur u regjistrua,
-        kështu që ndryshimi i kursit këtu prek vetëm shpenzimet e reja.
-      </p>
+      <PageHeader title="Monedhat" description="Kursi tregon sa Lek vlen 1 njësi e monedhës.">
+        <Button leftSection={<IconPlus size={16} />} onClick={open}>Shto monedhë</Button>
+      </PageHeader>
 
-      {data && (
-        <section className="card">
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Kodi</th><th>Emri</th><th>Simboli</th><th>1 njësi = ? ALL</th><th></th>
-                  <th className="num">Përdorime</th><th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.map((c) => (
-                  <CurrencyRow key={`${c.code}:${c.rateToAll}:${c.name}:${c.symbol}`} cur={c} onDone={done} onError={fail} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+      <Alert variant="light" color="blue" icon={<IconInfoCircle size={18} />} mb="lg" radius="lg">
+        ALL është monedha bazë. Çdo shpenzim ruan kursin e ditës kur u regjistrua, kështu që ndryshimi i kursit këtu prek vetëm
+        shpenzimet e reja. Monedhat janë të përbashkëta për të gjitha llogaritë.
+      </Alert>
+
+      {isLoading ? (
+        <Skeleton h={220} />
+      ) : (
+        <Card p={0}>
+          <Table.ScrollContainer minWidth={760}>
+            <Table verticalSpacing="sm" horizontalSpacing="md">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th w={130}>Kodi</Table.Th>
+                  <Table.Th>Emri</Table.Th>
+                  <Table.Th w={90}>Simboli</Table.Th>
+                  <Table.Th w={150}>Kursi</Table.Th>
+                  <Table.Th ta="right" w={110}>Përdorime</Table.Th>
+                  <Table.Th w={150} />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {data.map((c) => <CurrencyRow key={`${c.code}:${c.rateToAll}:${c.name}:${c.symbol}`} cur={c} />)}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Card>
       )}
 
-      <section className="card">
-        <h2>Shto monedhë</h2>
-        <form onSubmit={add} className="row">
-          <label>Kodi <input value={form.code} onChange={set("code")} required maxLength={3} className="xs" placeholder="CHF" /></label>
-          <label className="grow">Emri <input value={form.name} onChange={set("name")} placeholder="Frank zviceran" /></label>
-          <label>Simboli <input value={form.symbol} onChange={set("symbol")} className="xs" placeholder="Fr" /></label>
-          <label>Kursi në ALL
-            <input value={form.rateToAll} onChange={set("rateToAll")} required inputMode="decimal" className="sm" placeholder="105" />
-          </label>
-          <button className="btn primary" type="submit">Shto</button>
-        </form>
-      </section>
+      <Modal opened={opened} onClose={close} title={<Text fw={650} size="lg">Shto monedhë</Text>}>
+        <AddCurrency onDone={close} />
+      </Modal>
     </>
   );
 }

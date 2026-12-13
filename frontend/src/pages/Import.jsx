@@ -1,137 +1,227 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  Accordion, Alert, Badge, Button, Card, Code, Group, List, ScrollArea, SimpleGrid, Stack, Stepper, Table, Text, ThemeIcon,
+} from "@mantine/core";
+import { Dropzone } from "@mantine/dropzone";
+import {
+  IconAlertTriangle, IconCheck, IconFileSpreadsheet, IconFileUpload, IconInfoCircle, IconUpload, IconX,
+} from "@tabler/icons-react";
 import { api } from "../api.js";
-import { formatAmount } from "../lib/format.js";
+import PageHeader from "../components/PageHeader.jsx";
+import CategoryBadge from "../components/CategoryBadge.jsx";
+import { formatAmount, formatDate, formatInt } from "../lib/format.js";
+import { notifyOk } from "../notify.js";
+import { refreshData } from "../queries.js";
 
 function RowsTable({ rows }) {
   return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr><th>Rreshti</th><th>Data</th><th>Kategoria</th><th>Përshkrimi</th><th className="num">Shuma</th></tr>
-        </thead>
-        <tbody>
+    <Table.ScrollContainer minWidth={600}>
+      <Table verticalSpacing="xs" striped>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th w={70}>Rreshti</Table.Th><Table.Th w={120}>Data</Table.Th><Table.Th w={180}>Kategoria</Table.Th>
+            <Table.Th>Përshkrimi</Table.Th><Table.Th ta="right">Shuma</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
           {rows.map((r) => (
-            <tr key={r.line}>
-              <td className="muted">{r.line}</td>
-              <td>{r.date}</td>
-              <td>{r.category || "Të tjera"}</td>
-              <td>{r.description}</td>
-              <td className="num">{formatAmount(r.amountCents, r.currency)}</td>
-            </tr>
+            <Table.Tr key={r.line}>
+              <Table.Td><Text size="sm" c="dimmed">{r.line}</Text></Table.Td>
+              <Table.Td><Text size="sm">{formatDate(r.date)}</Text></Table.Td>
+              <Table.Td><CategoryBadge name={r.category || "Të tjera"} /></Table.Td>
+              <Table.Td><Text size="sm" lineClamp={1}>{r.description}</Text></Table.Td>
+              <Table.Td ta="right"><Text size="sm" fw={600} className="num">{formatAmount(r.amountCents, r.currency)}</Text></Table.Td>
+            </Table.Tr>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </Table.Tbody>
+      </Table>
+    </Table.ScrollContainer>
   );
 }
 
 export default function Import() {
   const navigate = useNavigate();
+  const [step, setStep] = useState(0);
   const [file, setFile] = useState(null);
-  const [dry, setDry] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState(null); // dry-run preview
-  const [failure, setFailure] = useState(null); // { message, errors, moreErrors, fileName }
+  const [preview, setPreview] = useState(null);
+  const [failure, setFailure] = useState(null);
+  const [result, setResult] = useState(null);
 
-  async function submit(e) {
-    e.preventDefault();
-    if (!file) return;
-    setBusy(true);
+  function reset() {
+    setStep(0);
+    setFile(null);
+    setPreview(null);
+    setFailure(null);
     setResult(null);
+  }
+
+  // Step 1 → 2: always check first (dry run), nothing is written yet.
+  async function check(f) {
+    setFile(f);
+    setBusy(true);
     setFailure(null);
     try {
-      const res = await api.importCsv(file, dry);
-      if (dry) {
-        setResult(res);
-      } else {
-        let msg = `U importuan ${res.inserted} shpenzime nga ${res.fileName}`;
-        if (res.income?.length) msg += ` · ${res.income.length} rreshta të ardhurash u kapërcyen`;
-        if (res.newCategories.length) msg += ` · ${res.newCategories.length} kategori të reja: ${res.newCategories.join(", ")}`;
-        navigate("/expenses", { state: { flash: msg } });
-      }
+      setPreview(await api.importCsv(f, true));
+      setStep(1);
     } catch (err) {
-      setFailure({ message: err.message, errors: err.body.errors || [], moreErrors: err.body.moreErrors || 0, fileName: err.body.fileName });
+      setFailure({ message: err.message, errors: err.body.errors || [], more: err.body.moreErrors || 0 });
     } finally {
       setBusy(false);
     }
   }
 
-  const p = result?.preview;
+  async function run() {
+    setBusy(true);
+    setFailure(null);
+    try {
+      const res = await api.importCsv(file, false);
+      await refreshData();
+      setResult(res);
+      setStep(2);
+      notifyOk(`${res.inserted} shpenzime u shtuan`, "Importi përfundoi");
+    } catch (err) {
+      setFailure({ message: err.message, errors: err.body.errors || [], more: err.body.moreErrors || 0 });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const p = preview?.preview;
   return (
     <>
-      <h1>Importo shpenzime historike</h1>
+      <PageHeader title="Importo" description="Shto shpenzime historike nga një skedar CSV. Gjithçka ose asgjë: asnjë rresht nuk shtohet nëse ka gabime." />
 
-      {failure && (
-        <div className="flash err" role="alert">
-          <strong>Skedari{failure.fileName && ` ${failure.fileName}`} nuk u importua.</strong> Asgjë nuk u shtua në databazë.
-          {failure.errors.length > 0 ? (
-            <>
-              {" "}Rregullo këto rreshta dhe provo sërish:
-              <ul>{failure.errors.map((m, i) => <li key={i}>{m}</li>)}</ul>
-              {failure.moreErrors > 0 && <p>…dhe {failure.moreErrors} gabime të tjera.</p>}
-            </>
-          ) : (
-            <> {failure.message}</>
-          )}
-        </div>
-      )}
+      <Card mb="lg">
+        <Stepper active={step} size="sm" allowNextStepsSelect={false} onStepClick={(s) => s < step && step < 2 && setStep(s)}>
+          <Stepper.Step label="Skedari" description="Zgjidh CSV-në" icon={<IconFileUpload size={18} />}>
+            <Stack mt="lg">
+              {failure && (
+                <Alert color="red" variant="light" icon={<IconAlertTriangle size={18} />} title={`${file?.name ?? "Skedari"} nuk u importua`}>
+                  <Text size="sm" mb={failure.errors.length ? "xs" : 0}>
+                    Asgjë nuk u shtua në databazë.{failure.errors.length ? " Rregullo këto rreshta dhe provo sërish:" : ` ${failure.message}`}
+                  </Text>
+                  {failure.errors.length > 0 && (
+                    <ScrollArea.Autosize mah={220}>
+                      <List size="sm" spacing={2}>{failure.errors.map((m, i) => <List.Item key={i}>{m}</List.Item>)}</List>
+                      {failure.more > 0 && <Text size="sm" mt={4}>…dhe {failure.more} gabime të tjera.</Text>}
+                    </ScrollArea.Autosize>
+                  )}
+                </Alert>
+              )}
+              <Dropzone
+                onDrop={(files) => files[0] && check(files[0])}
+                accept={["text/csv", "text/plain", ".csv", ".txt", "application/vnd.ms-excel"]}
+                maxSize={32 * 1024 ** 2}
+                multiple={false}
+                loading={busy}
+                radius="lg"
+              >
+                <Group justify="center" gap="xl" mih={170} style={{ pointerEvents: "none" }}>
+                  <Dropzone.Accept><IconUpload size={52} stroke={1.4} color="var(--mantine-color-teal-6)" /></Dropzone.Accept>
+                  <Dropzone.Reject><IconX size={52} stroke={1.4} color="var(--mantine-color-red-6)" /></Dropzone.Reject>
+                  <Dropzone.Idle><IconFileSpreadsheet size={52} stroke={1.4} color="var(--mantine-color-dimmed)" /></Dropzone.Idle>
+                  <div>
+                    <Text size="lg" fw={600}>Tërhiq skedarin CSV këtu ose kliko për ta zgjedhur</Text>
+                    <Text size="sm" c="dimmed" mt={6}>Së pari kontrollohet; asgjë nuk shtohet pa e konfirmuar ti.</Text>
+                  </div>
+                </Group>
+              </Dropzone>
+            </Stack>
+          </Stepper.Step>
 
-      {p && (
-        <section className="card">
-          <h2>Kontrolli i {result.fileName}: gjithçka në rregull</h2>
-          <p>
-            <strong>{p.count}</strong> rreshta, nga {p.first} deri më {p.last}. Totali:{" "}
-            {Object.entries(p.byCurrency).sort().map(([code, cents]) => (
-              <span key={code}><span className="tag">{formatAmount(cents, code)}</span> </span>
-            ))}
-          </p>
-          <RowsTable rows={p.sample} />
-          {result.income?.length > 0 && (
-            <>
-              <h2 className="spaced">Të ardhura që nuk do importohen ({result.income.length})</h2>
-              <p className="hint">Skedari ka shuma negative (shpenzime) dhe pozitive. Rreshtat pozitivë janë të ardhura dhe kapërcehen.</p>
-              <RowsTable rows={result.income} />
-            </>
-          )}
-          <p className="hint">Nëse duket mirë, hiqe shenjën "Vetëm kontrollo" dhe ngarkoje përsëri.</p>
-        </section>
-      )}
+          <Stepper.Step label="Kontrolli" description="Shiko çfarë do shtohet" icon={<IconInfoCircle size={18} />}>
+            {p && (
+              <Stack mt="lg">
+                {failure && (
+                  <Alert color="red" variant="light" icon={<IconAlertTriangle size={18} />}>{failure.message}</Alert>
+                )}
+                <SimpleGrid cols={{ base: 1, sm: 3 }}>
+                  <Card padding="md" shadow="none">
+                    <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Rreshta</Text>
+                    <Text fz={24} fw={700} className="num">{formatInt(p.count)}</Text>
+                  </Card>
+                  <Card padding="md" shadow="none">
+                    <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Periudha</Text>
+                    <Text fw={600} mt={6}>{formatDate(p.first)} – {formatDate(p.last)}</Text>
+                  </Card>
+                  <Card padding="md" shadow="none">
+                    <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Totali</Text>
+                    <Group gap={6} mt={6}>
+                      {Object.entries(p.byCurrency).sort().map(([code, cents]) => (
+                        <Badge key={code} size="lg" variant="light" tt="none" className="num">{formatAmount(cents, code)}</Badge>
+                      ))}
+                    </Group>
+                  </Card>
+                </SimpleGrid>
+                <Text fw={600} size="sm">Rreshtat e parë</Text>
+                <RowsTable rows={p.sample} />
+                {preview.income?.length > 0 && (
+                  <Alert color="yellow" variant="light" icon={<IconInfoCircle size={18} />} title={`${preview.income.length} rreshta të ardhurash do kapërcehen`}>
+                    Skedari ka shuma negative (shpenzime) dhe pozitive. Rreshtat pozitivë janë të ardhura dhe nuk importohen.
+                  </Alert>
+                )}
+                <Alert color="gray" variant="light">Kujdes: importimi i të njëjtit skedar dy herë i dyfishon shpenzimet.</Alert>
+                <Group justify="space-between">
+                  <Button variant="default" onClick={reset}>Zgjidh skedar tjetër</Button>
+                  <Button onClick={run} loading={busy} leftSection={<IconCheck size={16} />}>
+                    Importo {formatInt(p.count)} shpenzime
+                  </Button>
+                </Group>
+              </Stack>
+            )}
+          </Stepper.Step>
 
-      <section className="card narrow">
-        <form onSubmit={submit} className="stack">
-          <label>Skedari CSV
-            <input type="file" accept=".csv,.txt,text/csv" required onChange={(e) => setFile(e.target.files[0] || null)} />
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={dry} onChange={(e) => setDry(e.target.checked)} /> Vetëm kontrollo (mos shto asgjë ende)
-          </label>
-          <div><button className="btn primary" type="submit" disabled={busy || !file}>{busy ? "Duke ngarkuar…" : "Ngarko"}</button></div>
-        </form>
-      </section>
+          <Stepper.Completed>
+            {result && (
+              <Stack align="center" gap="sm" py="xl">
+                <ThemeIcon size={56} radius="xl" color="teal"><IconCheck size={30} /></ThemeIcon>
+                <Text fw={700} size="lg">U importuan {formatInt(result.inserted)} shpenzime nga {result.fileName}</Text>
+                {result.income?.length > 0 && <Text size="sm" c="dimmed">{result.income.length} rreshta të ardhurash u kapërcyen</Text>}
+                {result.newCategories.length > 0 && (
+                  <Group gap={6} justify="center" maw={640}>
+                    <Text size="sm" c="dimmed">Kategori të reja:</Text>
+                    {result.newCategories.map((c) => <CategoryBadge key={c} name={c} />)}
+                  </Group>
+                )}
+                <Group mt="md">
+                  <Button variant="default" onClick={reset}>Importo tjetër</Button>
+                  <Button onClick={() => navigate("/expenses")}>Shiko shpenzimet</Button>
+                </Group>
+              </Stack>
+            )}
+          </Stepper.Completed>
+        </Stepper>
+      </Card>
 
-      <section className="card">
-        <h2>Formati</h2>
-        <p>
-          Rreshti i parë duhet të ketë emrat e kolonave (shqip ose anglisht, në çdo renditje). Ndarësi <code>,</code>{" "}
-          <code>;</code> ose tab gjendet automatikisht.
-        </p>
-        <table>
-          <thead><tr><th>Kolona</th><th>Detyrueshme</th><th>Shënime</th></tr></thead>
-          <tbody>
-            <tr><td><code>data</code> / <code>date</code></td><td>Po</td><td>2024-03-31, 31/03/2024, 31.03.2024 (dita para muajit)</td></tr>
-            <tr><td><code>shuma</code> / <code>amount</code></td><td>Po</td><td>1500, 1.500, 12,50, 1 234,50</td></tr>
-            <tr><td><code>monedha</code> / <code>currency</code></td><td>Jo</td><td>Bosh = ALL. Duhet të ekzistojë te Monedhat.</td></tr>
-            <tr><td><code>kategoria</code> / <code>category</code></td><td>Jo</td><td>Krijohet automatikisht nëse s'ekziston. Bosh = "Të tjera".</td></tr>
-            <tr><td><code>pershkrimi</code> / <code>description</code></td><td>Jo</td><td></td></tr>
-            <tr><td><code>kursi</code> / <code>rate</code></td><td>Jo</td><td>Kursi historik në ALL; bosh = kursi aktual.</td></tr>
-          </tbody>
-        </table>
-        <pre>{`data;shuma;monedha;kategoria;pershkrimi
+      <Accordion variant="separated" radius="lg">
+        <Accordion.Item value="format">
+          <Accordion.Control icon={<IconInfoCircle size={18} />}>Formati i skedarit</Accordion.Control>
+          <Accordion.Panel>
+            <Text size="sm" mb="sm">
+              Rreshti i parë ka emrat e kolonave (shqip ose anglisht, në çdo renditje). Ndarësi <Code>,</Code> <Code>;</Code> ose tab gjendet automatikisht.
+              Eksportet e Monefy lexohen drejtpërdrejt.
+            </Text>
+            <Table.ScrollContainer minWidth={560}>
+              <Table withTableBorder withColumnBorders fz="sm">
+                <Table.Thead><Table.Tr><Table.Th>Kolona</Table.Th><Table.Th>E detyrueshme</Table.Th><Table.Th>Shënime</Table.Th></Table.Tr></Table.Thead>
+                <Table.Tbody>
+                  <Table.Tr><Table.Td><Code>data</Code> / <Code>date</Code></Table.Td><Table.Td>Po</Table.Td><Table.Td>2024-03-31, 31/03/2024, 31.03.2024 (dita para muajit)</Table.Td></Table.Tr>
+                  <Table.Tr><Table.Td><Code>shuma</Code> / <Code>amount</Code></Table.Td><Table.Td>Po</Table.Td><Table.Td>1500, 1.500, 12,50, 1 234,50</Table.Td></Table.Tr>
+                  <Table.Tr><Table.Td><Code>monedha</Code> / <Code>currency</Code></Table.Td><Table.Td>Jo</Table.Td><Table.Td>Bosh = ALL. Duhet të ekzistojë te Monedhat.</Table.Td></Table.Tr>
+                  <Table.Tr><Table.Td><Code>kategoria</Code> / <Code>category</Code></Table.Td><Table.Td>Jo</Table.Td><Table.Td>Krijohet vetë nëse s'ekziston. Bosh = “Të tjera”.</Table.Td></Table.Tr>
+                  <Table.Tr><Table.Td><Code>pershkrimi</Code> / <Code>description</Code></Table.Td><Table.Td>Jo</Table.Td><Table.Td /></Table.Tr>
+                  <Table.Tr><Table.Td><Code>kursi</Code> / <Code>rate</Code></Table.Td><Table.Td>Jo</Table.Td><Table.Td>Kursi historik në ALL; bosh = kursi aktual.</Table.Td></Table.Tr>
+                </Table.Tbody>
+              </Table>
+            </Table.ScrollContainer>
+            <Code block mt="sm">{`data;shuma;monedha;kategoria;pershkrimi
 31/03/2024;1500;;Ushqim;Market
-01/04/2024;12,50;EUR;Transport;Taksi`}</pre>
-        <p className="hint">Importimi i të njëjtit skedar dy herë i dyfishon shpenzimet.</p>
-      </section>
+01/04/2024;12,50;EUR;Transport;Taksi`}</Code>
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion>
     </>
   );
 }

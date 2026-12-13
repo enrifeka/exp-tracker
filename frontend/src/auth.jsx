@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, onUnauthorized } from "./api.js";
+import { queryClient } from "./queries.js";
 
 const AuthContext = createContext(null);
 
@@ -21,6 +22,7 @@ export function AuthProvider({ children }) {
       await api.logout();
     } finally {
       setUser(null);
+      queryClient.clear();
     }
   }, [setUser]);
 

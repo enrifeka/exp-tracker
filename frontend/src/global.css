@@ -1,0 +1,15 @@
+body {
+  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+  font-feature-settings: "cv11", "ss01";
+}
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.clickable-row {
+  cursor: pointer;
+}
+.recharts-wrapper .recharts-rectangle.recharts-bar-rectangle,
+.recharts-sector {
+  cursor: pointer;
+}

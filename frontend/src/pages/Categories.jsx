@@ -1,104 +1,191 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  ActionIcon, Anchor, Button, Card, Group, Progress, Skeleton, Stack, Table, Text, TextInput, Tooltip,
+} from "@mantine/core";
+import { modals } from "@mantine/modals";
+import { IconCategory, IconCheck, IconPencil, IconPlus, IconSearch, IconTrash, IconX } from "@tabler/icons-react";
 import { api } from "../api.js";
-import { useLoad } from "../hooks.js";
+import EmptyState from "../components/EmptyState.jsx";
+import PageHeader from "../components/PageHeader.jsx";
 import { formatAll } from "../lib/format.js";
-import Alert from "../components/Alert.jsx";
+import { notifyError, notifyOk } from "../notify.js";
+import { refreshData, useCategories } from "../queries.js";
+import { categoryColor } from "../theme.js";
 
-function CategoryRow({ cat, onDone, onError }) {
+function NameCell({ cat }) {
+  const [editing, setEditing] = useState(false);
   const [name, setName] = useState(cat.name);
-  async function rename(e) {
-    e.preventDefault();
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    if (name.trim() === cat.name) return setEditing(false);
+    setBusy(true);
     try {
       await api.renameCategory(cat.id, name);
-      onDone("Kategoria u riemërtua");
+      await refreshData();
+      notifyOk(`“${cat.name}” → “${name.trim()}”`, "Kategoria u riemërtua");
+      setEditing(false);
     } catch (err) {
-      onError(err);
+      notifyError(err);
+    } finally {
+      setBusy(false);
     }
   }
-  async function remove() {
-    if (!window.confirm("Ta fshij kategorinë?")) return;
-    try {
-      await api.deleteCategory(cat.id);
-      onDone("Kategoria u fshi");
-    } catch (err) {
-      onError(err);
-    }
+
+  if (!editing) {
+    return (
+      <Group gap="xs" wrap="nowrap">
+        <span style={{ width: 10, height: 10, borderRadius: 3, flex: "none", background: `var(--mantine-color-${categoryColor(cat.name)}-6)` }} />
+        <Text fw={500} size="sm">{cat.name}</Text>
+        <Tooltip label="Riemërto">
+          <ActionIcon variant="subtle" color="gray" size="sm" onClick={() => setEditing(true)} aria-label="Riemërto">
+            <IconPencil size={14} />
+          </ActionIcon>
+        </Tooltip>
+      </Group>
+    );
   }
   return (
-    <tr>
-      <td>
-        <form onSubmit={rename} className="inline">
-          <input value={name} onChange={(e) => setName(e.target.value)} required aria-label="Emri i kategorisë" />
-          <button className="btn small" type="submit" disabled={name.trim() === cat.name}>Riemërto</button>
-        </form>
-      </td>
-      <td className="num"><Link to={`/expenses?category=${cat.id}`}>{cat.count}</Link></td>
-      <td className="num">{formatAll(cat.totalCents)}</td>
-      <td className="actions">
-        {cat.count === 0 ? (
-          <button className="btn small danger" type="button" onClick={remove}>Fshi</button>
-        ) : (
-          <span className="muted" title="Ka shpenzime të lidhura">—</span>
-        )}
-      </td>
-    </tr>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <Group gap={6} wrap="nowrap">
+        <TextInput
+          size="xs"
+          value={name}
+          onChange={(e) => setName(e.currentTarget.value)}
+          onKeyDown={(e) => e.key === "Escape" && (setName(cat.name), setEditing(false))}
+          autoFocus
+          required
+          aria-label="Emri i kategorisë"
+        />
+        <ActionIcon type="submit" size="md" loading={busy} aria-label="Ruaj"><IconCheck size={15} /></ActionIcon>
+        <ActionIcon variant="default" size="md" onClick={() => (setName(cat.name), setEditing(false))} aria-label="Anulo">
+          <IconX size={15} />
+        </ActionIcon>
+      </Group>
+    </form>
   );
 }
 
 export default function Categories() {
-  const { data, error, reload } = useLoad(() => api.categories(), []);
+  const { data, isLoading } = useCategories();
   const [name, setName] = useState("");
-  const [msg, setMsg] = useState({ ok: "", err: null });
-
-  const done = (ok) => {
-    setMsg({ ok, err: null });
-    reload();
-  };
-  const fail = (err) => setMsg({ ok: "", err });
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState(false);
 
   async function create(e) {
     e.preventDefault();
+    setBusy(true);
     try {
       await api.createCategory(name);
+      await refreshData();
+      notifyOk(`“${name.trim()}”`, "Kategoria u shtua");
       setName("");
-      done("Kategoria u shtua");
     } catch (err) {
-      fail(err);
+      notifyError(err);
+    } finally {
+      setBusy(false);
     }
   }
 
+  function confirmDelete(cat) {
+    modals.openConfirmModal({
+      title: `Ta fshij kategorinë “${cat.name}”?`,
+      children: <Text size="sm">Kategoria nuk ka shpenzime, kështu që fshirja s'prek asgjë tjetër.</Text>,
+      labels: { confirm: "Fshi", cancel: "Anulo" },
+      confirmProps: { color: "red" },
+      onConfirm: async () => {
+        try {
+          await api.deleteCategory(cat.id);
+          await refreshData();
+          notifyOk("Kategoria u fshi");
+        } catch (err) {
+          notifyError(err);
+        }
+      },
+    });
+  }
+
+  const total = (data ?? []).reduce((s, c) => s + c.totalCents, 0);
+  const shown = (data ?? [])
+    .filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => b.totalCents - a.totalCents || a.name.localeCompare(b.name));
+
   return (
     <>
-      <h1>Kategoritë</h1>
-      {msg.ok && <div className="flash ok" role="status">{msg.ok}</div>}
-      <Alert error={msg.err || error} />
-      <section className="card">
-        <form onSubmit={create} className="row">
-          <label className="grow">Kategori e re
-            <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="p.sh. Kafe" />
-          </label>
-          <button className="btn primary" type="submit">Shto</button>
-        </form>
-      </section>
+      <PageHeader title="Kategoritë" description={data ? `${data.length} kategori` : " "} />
 
-      {data && (
-        <section className="card">
-          {data.length === 0 ? (
-            <p className="hint">Nuk ke ende kategori. Shto një më sipër ose importo një CSV.</p>
-          ) : (
-            <table>
-              <thead>
-                <tr><th>Emri</th><th className="num">Nr. shpenzimesh</th><th className="num">Totali</th><th></th></tr>
-              </thead>
-              <tbody>
-                {data.map((c) => (
-                  <CategoryRow key={`${c.id}:${c.name}`} cat={c} onDone={done} onError={fail} />
+      <Card mb="lg">
+        <form onSubmit={create}>
+          <Group align="flex-end" gap="sm">
+            <TextInput
+              label="Kategori e re"
+              placeholder="p.sh. Kafe"
+              value={name}
+              onChange={(e) => setName(e.currentTarget.value)}
+              required
+              style={{ flex: "1 1 260px" }}
+            />
+            <Button type="submit" leftSection={<IconPlus size={16} />} loading={busy}>Shto</Button>
+          </Group>
+        </form>
+      </Card>
+
+      {isLoading ? (
+        <Stack gap="xs">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} h={44} />)}</Stack>
+      ) : data.length === 0 ? (
+        <EmptyState icon={IconCategory} title="Nuk ke ende kategori" description="Shto një më sipër, ose importo një CSV dhe kategoritë krijohen vetë." />
+      ) : (
+        <Card p={0}>
+          <Group p="md" pb="xs">
+            <TextInput
+              placeholder="Kërko kategori…"
+              leftSection={<IconSearch size={16} />}
+              value={search}
+              onChange={(e) => setSearch(e.currentTarget.value)}
+              w={280}
+            />
+          </Group>
+          <Table.ScrollContainer minWidth={640}>
+            <Table highlightOnHover verticalSpacing="sm" horizontalSpacing="md">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Emri</Table.Th>
+                  <Table.Th ta="right" w={110}>Shpenzime</Table.Th>
+                  <Table.Th ta="right" w={150}>Totali</Table.Th>
+                  <Table.Th w={180}>Pjesa</Table.Th>
+                  <Table.Th w={52} />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {shown.map((c) => (
+                  <Table.Tr key={c.id}>
+                    <Table.Td><NameCell key={c.name} cat={c} /></Table.Td>
+                    <Table.Td ta="right">
+                      <Anchor component={Link} to={`/expenses?category=${c.id}`} size="sm" className="num">{c.count}</Anchor>
+                    </Table.Td>
+                    <Table.Td ta="right"><Text size="sm" fw={600} className="num">{formatAll(c.totalCents)}</Text></Table.Td>
+                    <Table.Td>
+                      <Progress value={total ? (c.totalCents / total) * 100 : 0} color={categoryColor(c.name)} size="sm" radius="xl" />
+                    </Table.Td>
+                    <Table.Td>
+                      <Tooltip label={c.count ? "Ka shpenzime të lidhura, s'mund të fshihet" : "Fshi"}>
+                        <ActionIcon variant="subtle" color="red" disabled={c.count > 0} onClick={() => confirmDelete(c)} aria-label="Fshi">
+                          <IconTrash size={16} />
+                        </ActionIcon>
+                      </Tooltip>
+                    </Table.Td>
+                  </Table.Tr>
                 ))}
-              </tbody>
-            </table>
-          )}
-        </section>
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Card>
       )}
     </>
   );

@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { Alert, Button, Card, Code, Loader, Center, Stack, Text, TextInput, Title } from "@mantine/core";
+import { useQuery } from "@tanstack/react-query";
+import { IconAlertCircle, IconAt } from "@tabler/icons-react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { useLoad } from "../hooks.js";
-import Alert from "../components/Alert.jsx";
+import { notifyOk } from "../notify.js";
+import { NewPasswordFields } from "./passwordFields.jsx";
 
 // Page for links made with `exp-tracker user reset-link <email>`.
 export default function Reset() {
@@ -11,53 +14,54 @@ export default function Reset() {
   const [params] = useSearchParams();
   const token = params.get("token") || "";
   const navigate = useNavigate();
-  const info = useLoad(() => api.resetInfo(token), [token]);
-  const [f, setF] = useState({ password: "", confirm: "" });
+  const info = useQuery({ queryKey: ["reset", token], queryFn: () => api.resetInfo(token), retry: false });
+  const [pw, setPw] = useState({ password: "", confirm: "" });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setF((v) => ({ ...v, [k]: e.target.value }));
 
   async function submit(e) {
     e.preventDefault();
     setError(null);
-    if (f.password !== f.confirm) return setError("Fjalëkalimet nuk përputhen");
+    if (pw.password !== pw.confirm) return setError({ message: "Fjalëkalimet nuk përputhen" });
     setBusy(true);
     try {
-      const res = await api.resetPassword(token, f.password, f.confirm);
+      const res = await api.resetPassword(token, pw.password, pw.confirm);
       setUser(res.user);
-      navigate("/", { replace: true, state: { flash: "Fjalëkalimi u vendos. Mirë se erdhe!" } });
+      notifyOk("Mirë se erdhe!", "Fjalëkalimi u vendos");
+      navigate("/", { replace: true });
     } catch (err) {
       setError(err);
       setBusy(false);
     }
   }
 
-  const invalid = info.error || error?.status === 410;
-  const min = config.minPasswordLen;
+  const invalid = info.isError || error?.status === 410;
   return (
-    <div className="auth">
-      <h1>Vendos fjalëkalimin</h1>
-      <Alert error={error || info.error} />
-      {info.loading ? (
-        <p className="alt">Duke kontrolluar linkun…</p>
-      ) : invalid ? (
-        <p className="alt">Krijo një link të ri me <code>exp-tracker user reset-link &lt;email&gt;</code>.</p>
-      ) : (
-        <section className="card">
-          <form onSubmit={submit} className="stack">
-            <label>Email
-              <input type="email" value={info.data.email} autoComplete="username" readOnly />
-            </label>
-            <label>Fjalëkalimi i ri <small>(të paktën {min} karaktere)</small>
-              <input type="password" value={f.password} onChange={set("password")} minLength={min} autoComplete="new-password" required autoFocus />
-            </label>
-            <label>Përsërit fjalëkalimin
-              <input type="password" value={f.confirm} onChange={set("confirm")} minLength={min} autoComplete="new-password" required />
-            </label>
-            <button className="btn primary" type="submit" disabled={busy}>Ruaj dhe hyr</button>
+    <Card padding="xl" shadow="md">
+      <Stack>
+        <Title order={2}>Vendos fjalëkalimin</Title>
+        {info.isLoading ? (
+          <Center py="lg"><Loader /></Center>
+        ) : invalid ? (
+          <>
+            <Alert color="red" variant="light" icon={<IconAlertCircle size={18} />}>
+              {(info.error || error).message}
+            </Alert>
+            <Text size="sm" c="dimmed">
+              Krijo një link të ri me <Code>exp-tracker user reset-link &lt;email&gt;</Code>.
+            </Text>
+          </>
+        ) : (
+          <form onSubmit={submit}>
+            <Stack>
+              {error && <Alert color="red" variant="light" icon={<IconAlertCircle size={18} />}>{error.message}</Alert>}
+              <TextInput label="Email" leftSection={<IconAt size={16} />} value={info.data.email} readOnly autoComplete="username" />
+              <NewPasswordFields value={pw} onChange={setPw} min={config.minPasswordLen} autoFocus />
+              <Button type="submit" loading={busy} fullWidth size="md" mt="xs">Ruaj dhe hyr</Button>
+            </Stack>
           </form>
-        </section>
-      )}
-    </div>
+        )}
+      </Stack>
+    </Card>
   );
 }

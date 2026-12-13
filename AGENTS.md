@@ -17,8 +17,10 @@ frontend/               React SPA (Vite), built into frontend/dist and embedded 
   embed.go              //go:embed all:dist → frontend.App()
   src/api/client.js     API client, no DOM/React deps (reusable from React Native)
   src/lib/format.js     amount/date formatting, pure functions (reusable from mobile)
-  src/pages/            one component per screen
-  src/components/       Layout, Filters, BarChart (Chart.js), Alert
+  src/pages/            one component per screen (lazy-loaded)
+  src/components/       AppLayout, FilterBar, ExpenseEditor (add/edit modal), StatCard, …
+  src/theme.js          Mantine theme + category/chart colors
+  src/queries.js        TanStack Query hooks and refreshData()
 internal/api/           JSON API /api/v1 + serves the SPA (default UI)
 internal/web/           classic server-rendered UI (html/template), run with -ui classic
 internal/store/         SQLite: migrations and all queries; every rule and validation lives here
@@ -77,11 +79,21 @@ Endpoints: `config`, `login`, `register`, `reset` (GET check / POST set), `me`, 
 
 ## Frontend conventions
 
-- Filters live in the URL query (`q`, `category`, `currency`, `from`, `to`, `by`, `page`), so every
-  view is a link. Use `useFilter()` and `toQuery()` from `src/hooks.js`.
-- Data loading: `useLoad(loader, deps)`. Success messages after navigation go through
-  `navigate(path, { state: { flash } })`. `Layout` shows them.
-- Styling: `src/app.css` with CSS variables (light/dark). No CSS framework.
+- Stack: **Mantine 9** (`@mantine/core`, `dates`, `charts` on Recharts, `notifications`, `modals`,
+  `dropzone`), Tabler icons, **TanStack Query**, React Router. Inter is bundled locally (no CDN).
+  Before using a Mantine API you're unsure about, check its `.d.ts` in `node_modules/@mantine/*`:
+  v9 differs from older docs (e.g. date values are `YYYY-MM-DD` strings, the same as the API).
+- Use Mantine components and theme tokens; don't add another CSS framework. Global CSS is minimal
+  (`src/global.css`). Colors: `primaryColor` teal; light/dark/auto via `useMantineColorScheme`.
+- Server data goes through hooks in `src/queries.js`. After any write call `refreshData()`.
+  Feedback: `notifyOk` / `notifyError` (`src/notify.js`); destructive actions use
+  `modals.openConfirmModal`.
+- Add/edit expense is a global modal: `useExpenseEditor().openNew()` / `.openEdit(id)`, shortcut `N`.
+- Filters live in the URL query (`q`, `category`, `currency`, `from`, `to`, `by`, `page`). Use
+  `useFilter()` (`filter`, `update(changes)`, `active`) and `toQuery()` from `src/hooks.js`.
+- Mobile matters: check pages at 375px. Lists switch to cards below `48em`; filters collapse.
+- Numbers: never `toLocaleString` (browsers lack Albanian data); use `src/lib/format.js`
+  (`formatAmount`, `formatAll`, `formatInt`, `formatDate`, …).
 - Keep `src/api/` and `src/lib/` free of DOM and React imports, so the mobile app can reuse them.
 
 ## Data and privacy
